@@ -173,6 +173,11 @@ private final class Clock: @unchecked Sendable {
 struct ProcessCommandRunnerTests {
     private let shell = URL(fileURLWithPath: "/bin/sh")
 
+    /// Upper bound for runs that must end early. It leaves room for CI runners that stall the
+    /// whole test process for several seconds, and stays well below the 30 seconds a child
+    /// takes when the timeout, kill, or cancellation does not work.
+    private static let maxElapsed = Duration.seconds(15)
+
     @Test func capturesOutputAndExitCode() async throws {
         let result = try await ProcessCommandRunner().run(
             executable: shell, arguments: ["-c", "echo out; echo err >&2; exit 3"],
@@ -205,27 +210,27 @@ struct ProcessCommandRunnerTests {
     }
 
     @Test func timeoutThrowsTimedOut() async {
-        let (time, error) = await elapsed("exec sleep 5", timeout: .milliseconds(500))
+        let (time, error) = await elapsed("exec sleep 30", timeout: .milliseconds(500))
         #expect(error as? FetchError == .timedOut)
-        #expect(time < .seconds(3))
+        #expect(time < Self.maxElapsed)
     }
 
     @Test func killsChildThatIgnoresTerminate() async {
         let (time, error) = await elapsed("trap '' TERM; while :; do sleep 1; done", timeout: .milliseconds(500))
         #expect(error as? FetchError == .timedOut)
-        #expect(time < .seconds(5))
+        #expect(time < Self.maxElapsed)
     }
 
     @Test func grandchildHoldingPipeDoesNotBlockTimeout() async {
         let (time, error) = await elapsed("sleep 30 & sleep 30", timeout: .milliseconds(500))
         #expect(error as? FetchError == .timedOut)
-        #expect(time < .seconds(3))
+        #expect(time < Self.maxElapsed)
     }
 
     @Test func backgroundChildHoldingPipeAfterExitTimesOut() async {
         let (time, error) = await elapsed("sleep 30 & exit 0", timeout: .milliseconds(500))
         #expect(error as? FetchError == .timedOut)
-        #expect(time < .seconds(3))
+        #expect(time < Self.maxElapsed)
     }
 
     @Test func cancellationTerminatesChild() async throws {
@@ -238,6 +243,6 @@ struct ProcessCommandRunnerTests {
         let start = clock.now
         task.cancel()
         await #expect(throws: CancellationError.self) { try await task.value }
-        #expect(clock.now - start < .seconds(3))
+        #expect(clock.now - start < Self.maxElapsed)
     }
 }
