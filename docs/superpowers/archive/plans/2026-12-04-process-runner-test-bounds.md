@@ -8,7 +8,7 @@
 
 **Tech Stack:** Swift Testing、`make test`
 
-**Spec:** `docs/superpowers/specs/2026-12-04-process-runner-test-bounds-design.md`
+**Spec:** `docs/superpowers/archive/specs/2026-12-04-process-runner-test-bounds-design.md`
 
 ## Global Constraints
 
