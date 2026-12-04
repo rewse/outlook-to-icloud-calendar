@@ -8,7 +8,7 @@
 
 **Tech Stack:** Swift 6.0 tools / Swift 5 mode, SwiftLint 0.65.1, String Catalog, Swift Testing.
 
-**Spec:** `docs/superpowers/specs/2026-10-30-swiftlint-and-localization-design.md`
+**Spec:** `docs/superpowers/archive/specs/2026-10-30-swiftlint-and-localization-design.md`
 
 ## Global Constraints
 

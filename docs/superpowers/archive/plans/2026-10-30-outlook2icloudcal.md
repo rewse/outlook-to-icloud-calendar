@@ -8,7 +8,7 @@
 
 **Tech Stack:** Swift 6.4 ツールチェーン（言語モード Swift 5）、SwiftPM、Swift Testing、SwiftUI、EventKit、UserNotifications、ServiceManagement、Xcode 27.1 の SDK、git-cliff、GitHub Actions。
 
-**Spec:** `docs/superpowers/specs/2026-10-30-outlook2icloudcal-design.md`
+**Spec:** `docs/superpowers/archive/specs/2026-10-30-outlook2icloudcal-design.md`
 
 ## Global Constraints
 

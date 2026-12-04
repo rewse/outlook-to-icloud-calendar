@@ -8,7 +8,7 @@
 
 **Tech Stack:** bash、`codesign`、`security`、`hdiutil`、`openssl`、python3（`plistlib`）、GitHub Actions（`macos-26`、`ubuntu-latest`）、`gh`。
 
-**Spec:** `docs/superpowers/specs/2026-10-30-release-dmg-design.md`
+**Spec:** `docs/superpowers/archive/specs/2026-10-30-release-dmg-design.md`
 
 ## Global Constraints
 
