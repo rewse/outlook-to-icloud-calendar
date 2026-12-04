@@ -175,7 +175,8 @@ struct ProcessCommandRunnerTests {
 
     /// Upper bound for runs that must end early. It leaves room for CI runners that stall the
     /// whole test process for several seconds, and stays well below the 30 seconds a child
-    /// takes when the timeout, kill, or cancellation does not work.
+    /// takes when the timeout or cancellation does not work. A child that ignores TERM never
+    /// ends without SIGKILL, so a missing kill hangs the test instead of exceeding this bound.
     private static let maxElapsed = Duration.seconds(15)
 
     @Test func capturesOutputAndExitCode() async throws {
