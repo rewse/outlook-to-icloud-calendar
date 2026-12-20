@@ -15,7 +15,7 @@ fi
 readonly TAG="$1"
 readonly PLIST="${2:-$(dirname "$0")/../Resources/Info.plist}"
 
-if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+if ! [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
     echo "error: invalid release tag '$TAG'" >&2
     exit 1
 fi
