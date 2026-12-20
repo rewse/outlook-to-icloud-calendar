@@ -52,7 +52,7 @@ security list-keychains -d user -s "$KEYCHAIN" ${EXISTING[@]+"${EXISTING[@]}"}
 security find-certificate -c "$CERT_NAME" -p "$KEYCHAIN" > "$CERT_PEM"
 sudo security add-trusted-cert -d -r trustRoot -p codeSign -k "$KEYCHAIN" "$CERT_PEM"
 
-if ! LC_ALL=C security find-identity -v -p codesigning "$KEYCHAIN" | grep -q "$CERT_NAME"; then
+if ! grep -q "$CERT_NAME" < <(LC_ALL=C security find-identity -v -p codesigning "$KEYCHAIN"); then
     echo "error: '$CERT_NAME' is not a valid code-signing identity after import" >&2
     exit 1
 fi

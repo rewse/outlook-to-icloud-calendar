@@ -6,7 +6,7 @@ set -euo pipefail
 CERT_NAME="Outlook2iCloudCal Developer"
 KEYCHAIN="$HOME/Library/Keychains/login.keychain-db"
 
-if LC_ALL=C security find-identity -v -p codesigning | grep -q "$CERT_NAME"; then
+if grep -q "$CERT_NAME" < <(LC_ALL=C security find-identity -v -p codesigning); then
     echo "Signing identity '$CERT_NAME' already exists."
     exit 0
 fi

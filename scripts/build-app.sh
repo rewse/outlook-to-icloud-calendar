@@ -8,7 +8,7 @@ CERT_NAME="Outlook2iCloudCal Developer"
 cd "$(dirname "$0")/.."
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 
-if ! LC_ALL=C security find-identity -v -p codesigning | grep -q "$CERT_NAME"; then
+if ! grep -q "$CERT_NAME" < <(LC_ALL=C security find-identity -v -p codesigning); then
     echo "error: signing identity '$CERT_NAME' not found. Run 'make cert' first." >&2
     exit 1
 fi
