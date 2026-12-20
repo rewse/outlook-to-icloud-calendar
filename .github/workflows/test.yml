@@ -43,9 +43,9 @@ jobs:
         run: |
           P12_PASSWORD="$(openssl rand -hex 16)"
           export P12_PASSWORD
-          sha1="$(scripts/tests/make-throwaway-p12.sh "$RUNNER_TEMP/throwaway.p12")"
+          sha1="$(scripts/tests/make_throwaway_p12.sh "$RUNNER_TEMP/throwaway.p12")"
           echo "EXPECTED_SIGNING_SHA1=$sha1" >> "$GITHUB_ENV"
-          scripts/ci-import-signing-identity.sh "$RUNNER_TEMP/throwaway.p12"
+          scripts/ci_import_signing_identity.sh "$RUNNER_TEMP/throwaway.p12"
           rm -f "$RUNNER_TEMP/throwaway.p12"
 
       - name: Build the DMG
@@ -59,7 +59,7 @@ jobs:
           (cd build && shasum -a 256 -c "$(basename "$dmg").sha256")
           mount="$(mktemp -d "$RUNNER_TEMP/dmg.XXXXXX")"
           hdiutil attach -nobrowse -readonly -mountpoint "$mount" "$dmg"
-          scripts/check-signature.sh "$mount/Outlook2iCloudCal.app"
+          scripts/check_signature.sh "$mount/Outlook2iCloudCal.app"
           test -L "$mount/Applications"
           test -f "$mount/README.txt"
           hdiutil detach "$mount"

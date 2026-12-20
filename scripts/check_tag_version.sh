@@ -1,7 +1,7 @@
 #!/bin/bash
 # Fails unless a release tag is "v" followed by CFBundleShortVersionString, so
 # a release is never published under a version the app does not report.
-# Usage: check-tag-version.sh <tag> [<Info.plist>]
+# Usage: check_tag_version.sh <tag> [<Info.plist>]
 set -euo pipefail
 
 if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then

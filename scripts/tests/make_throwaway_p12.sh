@@ -2,8 +2,8 @@
 # Writes a throwaway "Outlook2iCloudCal Developer" identity to <out.p12> for
 # the CI smoke test and prints its SHA-1. The password comes from
 # P12_PASSWORD. Uses the same certificate extensions as
-# create-signing-identity.sh.
-# Usage: make-throwaway-p12.sh <out.p12>
+# create_signing_identity.sh.
+# Usage: make_throwaway_p12.sh <out.p12>
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then

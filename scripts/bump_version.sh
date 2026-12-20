@@ -1,7 +1,7 @@
 #!/bin/bash
 # Bumps CFBundleShortVersionString, commits it, and tags the commit.
 #
-# Usage: scripts/bump-version.sh {major|minor|patch} [--push]
+# Usage: scripts/bump_version.sh {major|minor|patch} [--push]
 #
 # With --push, sends main and the new tag to origin in one atomic push,
 # which triggers the release workflow.
@@ -66,7 +66,7 @@ echo "Bumping the version from $current_version to $new_version"
 perl -0pi -e \
     's{(<key>CFBundleShortVersionString</key>\s*<string>)\Q'"$current_version"'\E(</string>)}{${1}'"$new_version"'${2}}' \
     "$VERSION_FILE"
-scripts/check-tag-version.sh "$tag" "$VERSION_FILE"
+scripts/check_tag_version.sh "$tag" "$VERSION_FILE"
 
 git commit --quiet -m "chore: bump version to $new_version" -- "$VERSION_FILE"
 git tag "$tag"

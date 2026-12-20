@@ -1,7 +1,7 @@
 #!/bin/bash
 # Packs build/Outlook2iCloudCal.app into build/Outlook2iCloudCal-<version>.dmg
 # and writes its SHA-256 next to it. Refuses an app that the expected
-# certificate did not sign (see check-signature.sh).
+# certificate did not sign (see check_signature.sh).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -12,7 +12,7 @@ DMG_NAME="Outlook2iCloudCal-$VERSION.dmg"
 
 # Drop the previous output first, so a failed check leaves no DMG behind.
 rm -f "build/$DMG_NAME" "build/$DMG_NAME.sha256"
-scripts/check-signature.sh "$APP"
+scripts/check_signature.sh "$APP"
 
 STAGE="$(mktemp -d build/dmg.XXXXXX)"
 trap 'rm -rf "$STAGE"' EXIT

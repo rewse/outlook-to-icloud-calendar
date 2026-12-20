@@ -8,10 +8,10 @@ Run everything through the Makefile.
 - `make app` builds `build/Outlook2iCloudCal.app` and signs it with the self-signed identity "Outlook2iCloudCal Developer".
 - `make dmg` runs `make app` and packs the app into `build/Outlook2iCloudCal-<version>.dmg` with its `.sha256`. It stops when the app is not signed by the certificate in `scripts/signing-certificate-sha1`.
 - `make install` runs `make app`, copies the app to `~/Applications`, and opens it.
-- `make release-patch`, `make release-minor`, and `make release-major` run `scripts/bump-version.sh` with `--push`, which publishes a release; run them only when asked.
+- `make release-patch`, `make release-minor`, and `make release-major` run `scripts/bump_version.sh` with `--push`, which publishes a release; run them only when asked.
 - `make cert` creates the signing identity in the login keychain. It does nothing when the identity exists.
 
-The Makefile and `scripts/build-app.sh` export `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. `xcode-select` points at the Command Line Tools, whose SDK lacks the macro plugin that SwiftUI's `@State` needs, and changing `xcode-select` affects other projects. Never run `xcode-select -s`. CI sets the same variable.
+The Makefile and `scripts/build_app.sh` export `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`. `xcode-select` points at the Command Line Tools, whose SDK lacks the macro plugin that SwiftUI's `@State` needs, and changing `xcode-select` affects other projects. Never run `xcode-select -s`. CI sets the same variable.
 
 Never fall back to ad-hoc signing. The calendar permission is tied to the signature, so an unstable signature asks for permission again after every build.
 
@@ -32,7 +32,7 @@ Never fall back to ad-hoc signing. The calendar permission is tied to the signat
 - Write user-facing text with `String(localized:)`, using the English text as the key. SwiftUI and AppKit receive the resulting `String`.
 - Add every new key to `Resources/Localizable.xcstrings` with a Japanese translation, and to `allKeys` in `Tests/Outlook2iCloudCalCoreTests/LocalizationTests.swift`. Give English a plural variation where the count changes the noun.
 - Keep log lines and `SyncOutcome.failed` reasons in English, outside the catalog.
-- `scripts/build-app.sh` compiles the catalogs into the app's `en.lproj` and `ja.lproj`. Tests run without them, so `String(localized:)` returns the English key there.
+- `scripts/build_app.sh` compiles the catalogs into the app's `en.lproj` and `ja.lproj`. Tests run without them, so `String(localized:)` returns the English key there.
 
 ## Internal tool names
 
@@ -44,7 +44,7 @@ Before committing, stage new files and run `DEVELOPER_DIR=/Applications/Xcode.ap
 
 ## Releases
 
-Run `make release-patch`, `make release-minor`, or `make release-major`. `scripts/bump-version.sh` requires a clean `main` in sync with origin and a tag that exists neither locally nor on origin. It sets `CFBundleShortVersionString` in `Resources/Info.plist`, commits `chore: bump version to X.Y.Z` (which git-cliff leaves out of the notes), tags the commit `vX.Y.Z`, and pushes `main` and the tag in one atomic push.
+Run `make release-patch`, `make release-minor`, or `make release-major`. `scripts/bump_version.sh` requires a clean `main` in sync with origin and a tag that exists neither locally nor on origin. It sets `CFBundleShortVersionString` in `Resources/Info.plist`, commits `chore: bump version to X.Y.Z` (which git-cliff leaves out of the notes), tags the commit `vX.Y.Z`, and pushes `main` and the tag in one atomic push.
 
 The tag triggers `release.yml`, which checks the tag against `CFBundleShortVersionString` and stops before creating anything when they differ. It then creates the GitHub Release with notes that git-cliff builds from the Conventional Commits since the previous tag, and its `dmg` job attaches `Outlook2iCloudCal-X.Y.Z.dmg` and its `.sha256`.
 
