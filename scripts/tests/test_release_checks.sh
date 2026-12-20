@@ -148,17 +148,21 @@ grep -q '<string>0.0.0</string>' "$REPO/Resources/Info.plist" \
     || fail "bump_version.sh minor pushed without --push"
 git -C "$REPO" tag -d v0.2.0 >/dev/null
 
-# A release tag only on origin still sets the next version.
-git -C "$REPO" push --quiet origin HEAD~1:refs/tags/v0.3.0
+# A release tag only on origin still sets the next version, and a
+# zero-padded tag does not, which bash would read as octal (v0.3.9).
+git -C "$REPO" push --quiet origin HEAD~1:refs/tags/v0.3.0 \
+    HEAD~1:refs/tags/v0.3.010
 expect 0 "" -- "$BUMP" patch
 git -C "$REPO" rev-parse --quiet --verify refs/tags/v0.3.1 >/dev/null \
     || fail "bump_version.sh patch ignored the tag v0.3.0 on origin"
+[ -z "$(git -C "$REPO" tag --list v0.3.9 v0.3.11)" ] \
+    || fail "bump_version.sh patch counted the zero-padded tag v0.3.010"
 git -C "$REPO" tag -d v0.3.1 >/dev/null
 
-# Tags other than canonical vX.Y.Z do not count, and --push sends only the
-# new tag, even with push.followTags and another annotated tag.
+# Other tags do not count either, and --push sends only the new tag, even
+# with push.followTags and another annotated tag.
 git -C "$REPO" push --quiet origin HEAD~1:refs/tags/v9.9.9-rc1 \
-    HEAD~1:refs/tags/8.0.0 HEAD~1:refs/tags/v0.3.010 HEAD~1:refs/tags/v01.0.0
+    HEAD~1:refs/tags/8.0.0 HEAD~1:refs/tags/v01.0.0
 git -C "$REPO" tag local-only
 git -C "$REPO" tag --annotate --message draft draft
 git -C "$REPO" config push.followTags true
@@ -177,9 +181,17 @@ git -C "$REPO" rev-parse --quiet --verify refs/tags/v1.0.1 >/dev/null \
 git -C "$REPO" commit --quiet --allow-empty -m "feat: more work"
 git -C "$REPO" push --quiet origin main
 
-git -C "$REPO" tag v1.0.1
-expect 1 "tag v1.0.1 already exists locally" -- "$BUMP" patch
-git -C "$REPO" tag -d v1.0.1 >/dev/null
+# An annotated release tag on origin marks HEAD as released too.
+git -C "$REPO" tag --annotate --message v1.0.5 v1.0.5
+git -C "$REPO" push --quiet origin v1.0.5
+git -C "$REPO" tag -d v1.0.5 >/dev/null
+expect 1 "HEAD is already released as v1.0.5" -- "$BUMP" patch
+git -C "$REPO" commit --quiet --allow-empty -m "feat: even more work"
+git -C "$REPO" push --quiet origin main
+
+git -C "$REPO" tag v1.0.6
+expect 1 "tag v1.0.6 already exists locally" -- "$BUMP" patch
+git -C "$REPO" tag -d v1.0.6 >/dev/null
 
 git -C "$REPO" commit --quiet --allow-empty -m "chore: unpushed"
 expect 1 "not in sync" -- "$BUMP" patch
@@ -193,8 +205,18 @@ git -C "$REPO" switch --quiet -c feature
 expect 1 "releases must be made from main" -- "$BUMP" patch
 git -C "$REPO" switch --quiet main
 
-git -C "$REPO" rev-parse --quiet --verify refs/tags/v1.0.1 >/dev/null \
-    && fail "a refused bump_version.sh run left the tag v1.0.1"
+git -C "$REPO" rev-parse --quiet --verify refs/tags/v1.0.6 >/dev/null \
+    && fail "a refused bump_version.sh run left the tag v1.0.6"
+
+# git-cliff must treat the same tags as releases as the scripts do.
+CLIFF_PATTERN="$(sed -n "s/^tag_pattern = '\(.*\)'\$/\1/p" "$ROOT/cliff.toml")"
+[ -n "$CLIFF_PATTERN" ] || fail "cliff.toml has no single-quoted tag_pattern"
+for good in v0.0.1 v1.2.3 v10.20.30; do
+    [[ "$good" =~ $CLIFF_PATTERN ]] || fail "cliff.toml tag_pattern rejects $good"
+done
+for bad in v1.2.010 v01.2.3 v1.2.3-rc1 1.2.3 xv1.2.3 v1.2; do
+    [[ "$bad" =~ $CLIFF_PATTERN ]] && fail "cliff.toml tag_pattern accepts $bad"
+done
 
 if [ "$FAILURES" -gt 0 ]; then
     echo "$FAILURES failure(s)" >&2
