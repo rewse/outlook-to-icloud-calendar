@@ -44,9 +44,9 @@ Before committing, stage new files and run `DEVELOPER_DIR=/Applications/Xcode.ap
 
 ## Releases
 
-Run `make release-patch`, `make release-minor`, or `make release-major`. `scripts/bump_version.sh` requires a clean `main` in sync with origin and a tag that exists neither locally nor on origin. It sets `CFBundleShortVersionString` in `Resources/Info.plist`, commits `chore: bump version to X.Y.Z` (which git-cliff leaves out of the notes), tags the commit `vX.Y.Z`, and pushes `main` and the tag in one atomic push.
+Run `make release-patch`, `make release-minor`, or `make release-major`. `scripts/bump_version.sh` requires a clean `main` in sync with origin, computes the next version from the latest `vX.Y.Z` tag on origin, refuses a tag that already exists locally, tags `HEAD`, and pushes only the tag. No release commit exists: `CFBundleShortVersionString` in `Resources/Info.plist` stays at the placeholder `0.0.0`, so local builds report `0.0.0`.
 
-The tag triggers `release.yml`, which checks the tag against `CFBundleShortVersionString` and stops before creating anything when they differ. It then creates the GitHub Release with notes that git-cliff builds from the Conventional Commits since the previous tag, and its `dmg` job attaches `Outlook2iCloudCal-X.Y.Z.dmg` and its `.sha256`.
+The tag triggers `release.yml`. Its `release` and `dmg` jobs run `scripts/set_version.sh`, which rejects a tag other than `vX.Y.Z`, writes the tag's version into `Info.plist`, and checks the result with `scripts/check_tag_version.sh`, so nothing is created under a malformed tag. The `release` job then creates the GitHub Release with notes that git-cliff builds from the Conventional Commits since the previous tag, and the `dmg` job builds and attaches `Outlook2iCloudCal-X.Y.Z.dmg` and its `.sha256`.
 
 The `dmg` job signs with the same "Outlook2iCloudCal Developer" certificate as local builds, so the calendar permission survives switching between a DMG and `make install`. It reads the certificate from the secrets `SIGNING_CERTIFICATE_P12` (the `.p12`, base64) and `SIGNING_CERTIFICATE_PASSWORD` of the environment `release`, which only `v*` tags may deploy to. Only that job uses the environment; the `dmg-smoke` job in `test.yml` runs the same signing path on pull requests with a throwaway certificate and no secrets.
 

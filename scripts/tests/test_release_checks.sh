@@ -82,51 +82,94 @@ fi
 grep -qx "SIGNING_KEYCHAIN=$WORK/runner_temp/signing.keychain-db" "$WORK/github_env" \
     || fail "a failed import did not export SIGNING_KEYCHAIN for cleanup"
 
-# bump_version.sh runs in a scratch clone whose origin is a local bare
+# set_version.sh writes into a copy of the test Info.plist.
+SET="$ROOT/scripts/set_version.sh"
+cp "$WORK/Info.plist" "$WORK/Set.plist"
+expect 2 "usage" -- "$SET"
+expect 2 "usage" -- "$SET" v1.2.4 "$WORK/Set.plist" extra
+for bad in 1.2.4 v1.2 v1.2.4-rc1; do
+    expect 1 "invalid release tag" -- "$SET" "$bad" "$WORK/Set.plist"
+done
+"$TAG" v0.1.0 "$WORK/Set.plist" \
+    || fail "set_version.sh changed Info.plist for an invalid tag"
+expect 0 "" -- "$SET" v1.2.4 "$WORK/Set.plist"
+expect 0 "" -- "$SET" v1.2.4 "$WORK/Set.plist"
+"$TAG" v1.2.4 "$WORK/Set.plist" || fail "set_version.sh did not set 1.2.4"
+[ "$(sed 's/1\.2\.4/0.1.0/' "$WORK/Set.plist")" = "$(cat "$WORK/Info.plist")" ] \
+    || fail "set_version.sh changed more of Info.plist than the version"
+
+# bump_version.sh runs in scratch clones whose origin is a local bare
 # repository, so no real remote is touched.
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
 export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
-git init --quiet --bare --initial-branch=main "$WORK/origin.git"
+
+# make_clone <name>: a clone at the placeholder version, pushed to its own
+# bare origin, with no tags.
+make_clone() {
+    local repo="$WORK/$1"
+    git init --quiet --bare --initial-branch=main "$repo.git"
+    git init --quiet --initial-branch=main "$repo"
+    mkdir -p "$repo/scripts" "$repo/Resources"
+    cp "$ROOT/scripts/bump_version.sh" "$repo/scripts/"
+    sed 's/0\.1\.0/0.0.0/' "$WORK/Info.plist" > "$repo/Resources/Info.plist"
+    git -C "$repo" add .
+    git -C "$repo" commit --quiet -m "chore: initial"
+    git -C "$repo" remote add origin "$repo.git"
+    git -C "$repo" push --quiet origin main
+}
+
+make_clone untagged
+expect 1 "no release tag found" -- "$WORK/untagged/scripts/bump_version.sh" patch
+[ -z "$(git -C "$WORK/untagged" tag --list)" ] \
+    || fail "bump_version.sh tagged a repository without a release tag"
+
+make_clone repo
 REPO="$WORK/repo"
-git init --quiet --initial-branch=main "$REPO"
-mkdir -p "$REPO/scripts" "$REPO/Resources"
-cp "$ROOT/scripts/bump_version.sh" "$ROOT/scripts/check_tag_version.sh" "$REPO/scripts/"
-cp "$WORK/Info.plist" "$REPO/Resources/Info.plist"
-git -C "$REPO" add .
-git -C "$REPO" commit --quiet -m "chore: initial"
-git -C "$REPO" remote add origin "$WORK/origin.git"
-git -C "$REPO" push --quiet origin main
+git -C "$REPO" tag v0.1.0
+git -C "$REPO" push --quiet origin v0.1.0
 BUMP="$REPO/scripts/bump_version.sh"
+HEAD_COMMIT="$(git -C "$REPO" rev-parse HEAD)"
 
 expect 2 "usage" -- "$BUMP" huge
 expect 2 "usage" -- "$BUMP" patch --force
 
 expect 0 "" -- "$BUMP" minor
-"$REPO/scripts/check_tag_version.sh" v0.2.0 "$REPO/Resources/Info.plist" \
-    || fail "bump_version.sh minor did not set 0.2.0"
-[ "$(git -C "$REPO" log -1 --format=%s)" = "chore: bump version to 0.2.0" ] \
-    || fail "bump_version.sh minor did not commit the bump"
-[ "$(git -C "$REPO" rev-parse "v0.2.0^{commit}")" = "$(git -C "$REPO" rev-parse HEAD)" ] \
+[ "$(git -C "$REPO" rev-parse "v0.2.0^{commit}")" = "$HEAD_COMMIT" ] \
     || fail "bump_version.sh minor did not tag HEAD as v0.2.0"
-[ -z "$(git -C "$REPO" status --porcelain)" ] \
-    || fail "bump_version.sh minor left the working tree dirty"
+[ "$(git -C "$REPO" rev-list --count HEAD)" = 1 ] \
+    || fail "bump_version.sh minor created a commit"
+grep -q '<string>0.0.0</string>' "$REPO/Resources/Info.plist" \
+    || fail "bump_version.sh minor changed Info.plist"
+[ -z "$(git -C "$REPO" ls-remote --tags origin refs/tags/v0.2.0)" ] \
+    || fail "bump_version.sh minor pushed without --push"
+git -C "$REPO" tag -d v0.2.0 >/dev/null
 
-# The unpushed bump leaves main ahead of origin.
-expect 1 "not in sync" -- "$BUMP" patch
-git -C "$REPO" push --quiet --atomic origin main refs/tags/v0.2.0
+# A release tag only on origin still sets the next version.
+git -C "$REPO" push --quiet origin HEAD:refs/tags/v0.3.0
+expect 0 "" -- "$BUMP" patch
+git -C "$REPO" rev-parse --quiet --verify refs/tags/v0.3.1 >/dev/null \
+    || fail "bump_version.sh patch ignored the tag v0.3.0 on origin"
+git -C "$REPO" tag -d v0.3.1 >/dev/null
 
+# Tags other than vX.Y.Z do not count.
+git -C "$REPO" push --quiet origin HEAD:refs/tags/v9.9.9-rc1 HEAD:refs/tags/8.0.0
+git -C "$REPO" tag local-only
 expect 0 "" -- "$BUMP" major --push
-[ "$(git -C "$WORK/origin.git" rev-parse "v1.0.0^{commit}")" = "$(git -C "$REPO" rev-parse HEAD)" ] \
+[ "$(git -C "$REPO.git" rev-parse "v1.0.0^{commit}")" = "$HEAD_COMMIT" ] \
     || fail "bump_version.sh major --push did not push v1.0.0"
-[ "$(git -C "$WORK/origin.git" rev-parse main)" = "$(git -C "$REPO" rev-parse HEAD)" ] \
-    || fail "bump_version.sh major --push did not push main"
-grep -q '<string>1.0.0</string>' "$REPO/Resources/Info.plist" \
-    || fail "bump_version.sh major did not set 1.0.0"
+[ "$(git -C "$REPO.git" rev-parse main)" = "$HEAD_COMMIT" ] \
+    || fail "bump_version.sh major --push moved main on origin"
+[ -z "$(git -C "$REPO" ls-remote --tags origin refs/tags/local-only)" ] \
+    || fail "bump_version.sh major --push pushed another tag"
 
 git -C "$REPO" tag v1.0.1
 expect 1 "tag v1.0.1 already exists locally" -- "$BUMP" patch
 git -C "$REPO" tag -d v1.0.1 >/dev/null
+
+git -C "$REPO" commit --quiet --allow-empty -m "chore: unpushed"
+expect 1 "not in sync" -- "$BUMP" patch
+git -C "$REPO" reset --quiet --keep HEAD~1
 
 : > "$REPO/untracked"
 expect 1 "uncommitted or untracked" -- "$BUMP" patch
@@ -135,6 +178,9 @@ rm "$REPO/untracked"
 git -C "$REPO" switch --quiet -c feature
 expect 1 "releases must be made from main" -- "$BUMP" patch
 git -C "$REPO" switch --quiet main
+
+git -C "$REPO" rev-parse --quiet --verify refs/tags/v1.0.1 >/dev/null \
+    && fail "a refused bump_version.sh run left the tag v1.0.1"
 
 if [ "$FAILURES" -gt 0 ]; then
     echo "$FAILURES failure(s)" >&2

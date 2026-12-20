@@ -1,14 +1,16 @@
 #!/bin/bash
-# Bumps CFBundleShortVersionString, commits it, and tags the commit.
+# Tags HEAD with the release after the latest vX.Y.Z tag on origin.
 #
 # Usage: scripts/bump_version.sh {major|minor|patch} [--push]
 #
-# With --push, sends main and the new tag to origin in one atomic push,
-# which triggers the release workflow.
+# The repository keeps CFBundleShortVersionString at a placeholder;
+# release.yml writes the tag's version before building, so a release needs
+# no commit. With --push, sends only the new tag to origin, which triggers
+# the release workflow.
 set -euo pipefail
 
-readonly VERSION_FILE="Resources/Info.plist"
 readonly RELEASE_BRANCH="main"
+readonly TAG_PATTERN='^v([0-9]+)\.([0-9]+)\.([0-9]+)$'
 
 die() {
     echo "error: $*" >&2
@@ -24,17 +26,35 @@ cd "$(dirname "$0")/.."
 
 [[ $# -eq 1 || $# -eq 2 ]] || usage
 bump_type="$1"
+case "$bump_type" in
+    major | minor | patch) ;;
+    *) usage ;;
+esac
 push=false
 if [[ $# -eq 2 ]]; then
     [[ "$2" == "--push" ]] || usage
     push=true
 fi
 
-current_version="$(python3 -I -c 'import plistlib, sys
-with open(sys.argv[1], "rb") as f:
-    print(plistlib.load(f)["CFBundleShortVersionString"])' "$VERSION_FILE")"
-[[ "$current_version" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] \
-    || die "unexpected CFBundleShortVersionString in $VERSION_FILE: '$current_version'"
+# Refuse to release anything but a clean, pushed main, so the tag points at
+# published history.
+[[ -z "$(git status --porcelain)" ]] \
+    || die "the working tree has uncommitted or untracked files"
+[[ "$(git symbolic-ref --quiet --short HEAD || true)" == "$RELEASE_BRANCH" ]] \
+    || die "releases must be made from $RELEASE_BRANCH"
+git fetch --quiet origin "$RELEASE_BRANCH"
+[[ "$(git rev-parse HEAD)" == "$(git rev-parse "origin/$RELEASE_BRANCH")" ]] \
+    || die "$RELEASE_BRANCH is not in sync with origin/$RELEASE_BRANCH"
+
+# Origin is the record of published releases, so local-only tags do not count.
+latest=""
+while read -r _ ref; do
+    name="${ref#refs/tags/}"
+    [[ "$name" =~ $TAG_PATTERN ]] && latest+="${name#v}"$'\n'
+done < <(git ls-remote --tags --refs origin)
+latest="$(printf '%s' "$latest" | sort -t . -k 1,1n -k 2,2n -k 3,3n | tail -n 1)"
+[[ -n "$latest" ]] || die "no release tag found on origin"
+[[ "v$latest" =~ $TAG_PATTERN ]]
 major="${BASH_REMATCH[1]}"
 minor="${BASH_REMATCH[2]}"
 patch="${BASH_REMATCH[3]}"
@@ -43,37 +63,17 @@ case "$bump_type" in
     major) new_version="$((major + 1)).0.0" ;;
     minor) new_version="$major.$((minor + 1)).0" ;;
     patch) new_version="$major.$minor.$((patch + 1))" ;;
-    *) usage ;;
 esac
 readonly tag="v$new_version"
 
-# Refuse to release anything but a clean, pushed main, so the release commit
-# contains only the version change and the tag points at published history.
-[[ -z "$(git status --porcelain)" ]] \
-    || die "the working tree has uncommitted or untracked files"
-[[ "$(git symbolic-ref --quiet --short HEAD || true)" == "$RELEASE_BRANCH" ]] \
-    || die "releases must be made from $RELEASE_BRANCH"
-git fetch --quiet origin "$RELEASE_BRANCH"
-[[ "$(git rev-parse HEAD)" == "$(git rev-parse "origin/$RELEASE_BRANCH")" ]] \
-    || die "$RELEASE_BRANCH is not in sync with origin/$RELEASE_BRANCH"
 ! git rev-parse --quiet --verify "refs/tags/$tag" >/dev/null \
     || die "tag $tag already exists locally"
-[[ -z "$(git ls-remote --tags origin "refs/tags/$tag")" ]] \
-    || die "tag $tag already exists on origin"
 
-echo "Bumping the version from $current_version to $new_version"
-# Edit the string in place so the rest of the file keeps its formatting.
-perl -0pi -e \
-    's{(<key>CFBundleShortVersionString</key>\s*<string>)\Q'"$current_version"'\E(</string>)}{${1}'"$new_version"'${2}}' \
-    "$VERSION_FILE"
-scripts/check_tag_version.sh "$tag" "$VERSION_FILE"
-
-git commit --quiet -m "chore: bump version to $new_version" -- "$VERSION_FILE"
 git tag "$tag"
-echo "Created the commit and tag $tag"
+echo "Tagged HEAD as $tag (previous release v$latest)"
 
 if [[ "$push" == true ]]; then
-    git push --atomic origin "$RELEASE_BRANCH" "refs/tags/$tag"
+    git push origin "refs/tags/$tag"
 else
-    echo "Run 'git push --atomic origin $RELEASE_BRANCH refs/tags/$tag' to publish"
+    echo "Run 'git push origin refs/tags/$tag' to publish"
 fi
