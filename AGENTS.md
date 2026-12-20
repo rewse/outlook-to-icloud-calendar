@@ -44,7 +44,7 @@ Before committing, stage new files and run `DEVELOPER_DIR=/Applications/Xcode.ap
 
 ## Releases
 
-Run `make release-patch`, `make release-minor`, or `make release-major`. `scripts/bump_version.sh` requires a clean `main` in sync with origin, computes the next version from the latest `vX.Y.Z` tag on origin, refuses a tag that already exists locally, tags `HEAD`, and pushes only the tag. No release commit exists: `CFBundleShortVersionString` in `Resources/Info.plist` stays at the placeholder `0.0.0`, so local builds report `0.0.0`.
+Run `make release-patch`, `make release-minor`, or `make release-major`. `scripts/bump_version.sh` requires a clean `main` in sync with origin, computes the next version from the latest `vX.Y.Z` tag on origin (a tag with leading zeros does not count), refuses a `HEAD` that origin already released, refuses a tag that already exists locally, tags `HEAD`, and pushes only the tag. No release commit exists: `CFBundleShortVersionString` in `Resources/Info.plist` stays at the placeholder `0.0.0`, so local builds report `0.0.0`.
 
 The tag triggers `release.yml`. Its `release` and `dmg` jobs run `scripts/set_version.sh`, which rejects a tag other than `vX.Y.Z`, writes the tag's version into `Info.plist`, and checks the result with `scripts/check_tag_version.sh`, so nothing is created under a malformed tag. The `release` job then creates the GitHub Release with notes that git-cliff builds from the Conventional Commits since the previous tag, and the `dmg` job builds and attaches `Outlook2iCloudCal-X.Y.Z.dmg` and its `.sha256`.
 

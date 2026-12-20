@@ -87,7 +87,7 @@ SET="$ROOT/scripts/set_version.sh"
 cp "$WORK/Info.plist" "$WORK/Set.plist"
 expect 2 "usage" -- "$SET"
 expect 2 "usage" -- "$SET" v1.2.4 "$WORK/Set.plist" extra
-for bad in 1.2.4 v1.2 v1.2.4-rc1; do
+for bad in 1.2.4 v1.2 v1.2.4-rc1 v1.2.010 v01.2.4; do
     expect 1 "invalid release tag" -- "$SET" "$bad" "$WORK/Set.plist"
 done
 "$TAG" v0.1.0 "$WORK/Set.plist" \
@@ -128,6 +128,9 @@ make_clone repo
 REPO="$WORK/repo"
 git -C "$REPO" tag v0.1.0
 git -C "$REPO" push --quiet origin v0.1.0
+# Leave HEAD unreleased, as after work merged since the last release.
+git -C "$REPO" commit --quiet --allow-empty -m "feat: work"
+git -C "$REPO" push --quiet origin main
 BUMP="$REPO/scripts/bump_version.sh"
 HEAD_COMMIT="$(git -C "$REPO" rev-parse HEAD)"
 
@@ -137,7 +140,7 @@ expect 2 "usage" -- "$BUMP" patch --force
 expect 0 "" -- "$BUMP" minor
 [ "$(git -C "$REPO" rev-parse "v0.2.0^{commit}")" = "$HEAD_COMMIT" ] \
     || fail "bump_version.sh minor did not tag HEAD as v0.2.0"
-[ "$(git -C "$REPO" rev-list --count HEAD)" = 1 ] \
+[ "$(git -C "$REPO" rev-list --count HEAD)" = 2 ] \
     || fail "bump_version.sh minor created a commit"
 grep -q '<string>0.0.0</string>' "$REPO/Resources/Info.plist" \
     || fail "bump_version.sh minor changed Info.plist"
@@ -146,22 +149,33 @@ grep -q '<string>0.0.0</string>' "$REPO/Resources/Info.plist" \
 git -C "$REPO" tag -d v0.2.0 >/dev/null
 
 # A release tag only on origin still sets the next version.
-git -C "$REPO" push --quiet origin HEAD:refs/tags/v0.3.0
+git -C "$REPO" push --quiet origin HEAD~1:refs/tags/v0.3.0
 expect 0 "" -- "$BUMP" patch
 git -C "$REPO" rev-parse --quiet --verify refs/tags/v0.3.1 >/dev/null \
     || fail "bump_version.sh patch ignored the tag v0.3.0 on origin"
 git -C "$REPO" tag -d v0.3.1 >/dev/null
 
-# Tags other than vX.Y.Z do not count.
-git -C "$REPO" push --quiet origin HEAD:refs/tags/v9.9.9-rc1 HEAD:refs/tags/8.0.0
+# Tags other than canonical vX.Y.Z do not count, and --push sends only the
+# new tag, even with push.followTags and another annotated tag.
+git -C "$REPO" push --quiet origin HEAD~1:refs/tags/v9.9.9-rc1 \
+    HEAD~1:refs/tags/8.0.0 HEAD~1:refs/tags/v0.3.010 HEAD~1:refs/tags/v01.0.0
 git -C "$REPO" tag local-only
+git -C "$REPO" tag --annotate --message draft draft
+git -C "$REPO" config push.followTags true
 expect 0 "" -- "$BUMP" major --push
 [ "$(git -C "$REPO.git" rev-parse "v1.0.0^{commit}")" = "$HEAD_COMMIT" ] \
     || fail "bump_version.sh major --push did not push v1.0.0"
 [ "$(git -C "$REPO.git" rev-parse main)" = "$HEAD_COMMIT" ] \
     || fail "bump_version.sh major --push moved main on origin"
-[ -z "$(git -C "$REPO" ls-remote --tags origin refs/tags/local-only)" ] \
+[ -z "$(git -C "$REPO" ls-remote --tags origin refs/tags/local-only refs/tags/draft)" ] \
     || fail "bump_version.sh major --push pushed another tag"
+
+# HEAD is released now, so another tag on it is refused.
+expect 1 "HEAD is already released as v1.0.0" -- "$BUMP" patch
+git -C "$REPO" rev-parse --quiet --verify refs/tags/v1.0.1 >/dev/null \
+    && fail "bump_version.sh tagged a released HEAD"
+git -C "$REPO" commit --quiet --allow-empty -m "feat: more work"
+git -C "$REPO" push --quiet origin main
 
 git -C "$REPO" tag v1.0.1
 expect 1 "tag v1.0.1 already exists locally" -- "$BUMP" patch
