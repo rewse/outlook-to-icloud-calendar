@@ -1,9 +1,9 @@
 #!/bin/bash
 # Imports a code-signing identity from a .p12 into a throwaway keychain on a
-# CI runner, so build-app.sh can sign with it. The password comes from
+# CI runner, so build_app.sh can sign with it. The password comes from
 # P12_PASSWORD. Writes the keychain path to $GITHUB_ENV as SIGNING_KEYCHAIN;
 # delete it with `security delete-keychain` when the job ends.
-# Usage: ci-import-signing-identity.sh <p12>
+# Usage: ci_import_signing_identity.sh <p12>
 set -euo pipefail
 
 CERT_NAME="Outlook2iCloudCal Developer"

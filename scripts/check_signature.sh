@@ -2,7 +2,7 @@
 # Fails unless the app is validly signed by the expected certificate. The
 # calendar permission is tied to this designated requirement, so an app signed
 # by any other certificate (or ad hoc) must never ship.
-# Usage: check-signature.sh <app>
+# Usage: check_signature.sh <app>
 # The expected SHA-1 comes from EXPECTED_SIGNING_SHA1, or else from
 # scripts/signing-certificate-sha1.
 set -euo pipefail

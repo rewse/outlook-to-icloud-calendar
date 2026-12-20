@@ -8,10 +8,10 @@ test:
 	swift test $(if $(FILTER),--filter '$(FILTER)')
 
 app:
-	scripts/build-app.sh
+	scripts/build_app.sh
 
 dmg: app
-	scripts/build-dmg.sh
+	scripts/build_dmg.sh
 
 install: app
 	mkdir -p $(HOME)/Applications
@@ -19,13 +19,13 @@ install: app
 	open $(HOME)/Applications/Outlook2iCloudCal.app
 
 cert:
-	scripts/create-signing-identity.sh
+	scripts/create_signing_identity.sh
 
 release-patch:
-	scripts/bump-version.sh patch --push
+	scripts/bump_version.sh patch --push
 
 release-minor:
-	scripts/bump-version.sh minor --push
+	scripts/bump_version.sh minor --push
 
 release-major:
-	scripts/bump-version.sh major --push
+	scripts/bump_version.sh major --push

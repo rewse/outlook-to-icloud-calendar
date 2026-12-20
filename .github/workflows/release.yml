@@ -27,10 +27,12 @@ jobs:
         with:
           args: --latest --strip header
 
-      - name: Check the tag against the app version
+      # The repository keeps a placeholder version. Writing the tag's version
+      # also stops a malformed tag before anything is created.
+      - name: Set the version from the tag
         env:
           TAG_NAME: ${{ github.ref_name }}
-        run: scripts/check-tag-version.sh "$TAG_NAME"
+        run: scripts/set_version.sh "$TAG_NAME"
 
       - name: Create GitHub Release
         env:
@@ -56,10 +58,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check the tag against the app version
+      # The repository keeps a placeholder version, so the DMG reports the
+      # tag's version only after this step.
+      - name: Set the version from the tag
         env:
           TAG_NAME: ${{ github.ref_name }}
-        run: scripts/check-tag-version.sh "$TAG_NAME"
+        run: scripts/set_version.sh "$TAG_NAME"
 
       - name: Import the signing identity
         env:
@@ -68,7 +72,7 @@ jobs:
         run: |
           umask 077
           printf '%s' "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/signing.p12"
-          scripts/ci-import-signing-identity.sh "$RUNNER_TEMP/signing.p12"
+          scripts/ci_import_signing_identity.sh "$RUNNER_TEMP/signing.p12"
           rm -f "$RUNNER_TEMP/signing.p12"
 
       - name: Build the DMG
